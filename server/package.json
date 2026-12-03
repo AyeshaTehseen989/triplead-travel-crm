@@ -1,0 +1,1 @@
+{"name":"@triplead/server","version":"1.0.0","type":"module","scripts":{"dev":"node --watch src/index.js","start":"node src/index.js","test":"node --test"},"dependencies":{"dotenv":"^16.4.7","mongoose":"^8.9.5"}}

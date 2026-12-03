@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import app from '../src/app.js';
+import { memoryStore } from '../src/store.js';
+import http from 'node:http';
+let server, base;
+test.before(async()=>{ server=http.createServer(app); await new Promise(r=>server.listen(0,r)); base=`http://127.0.0.1:${server.address().port}`; });
+test.after(async()=>{ await new Promise(r=>server.close(r)); });
+const request=async(path,options={})=>{const r=await fetch(base+path,{...options,headers:{'content-type':'application/json',...(options.headers||{})}});return {status:r.status,body:r.status===204?null:await r.json()};};
+test('health endpoint reports API ready',async()=>{const r=await request('/api/health');assert.equal(r.status,200);assert.equal(r.body.ok,true);});
+test('lead list returns seeded demo records',async()=>{const r=await request('/api/leads');assert.equal(r.status,200);assert.ok(r.body.total>=4);});
+test('lead search filters by name',async()=>{const r=await request('/api/leads?q=Riya');assert.equal(r.body.total,1);assert.equal(r.body.data[0].name,'Riya Sharma');});
+test('rejects lead without required name',async()=>{const r=await request('/api/leads',{method:'POST',body:JSON.stringify({trip:'Spiti'})});assert.equal(r.status,400);});
+test('creates, updates and deletes a lead',async()=>{const created=await request('/api/leads',{method:'POST',body:JSON.stringify({name:'Test Traveller',trip:'Coorg Weekend',source:'Website',travellers:2,budget:9000})});assert.equal(created.status,201);const id=created.body.data._id;const updated=await request(`/api/leads/${id}`,{method:'PATCH',body:JSON.stringify({status:'Qualified'})});assert.equal(updated.body.data.status,'Qualified');const deleted=await request(`/api/leads/${id}`,{method:'DELETE'});assert.equal(deleted.status,204);assert.equal(memoryStore.get(id),undefined);});
+test('rejects invalid lead status',async()=>{const r=await request('/api/leads/ld_101',{method:'PATCH',body:JSON.stringify({status:'Maybe'})});assert.equal(r.status,400);});
+test('metrics include booking and pipeline values',async()=>{const r=await request('/api/metrics');assert.equal(r.status,200);assert.ok(r.body.totalLeads>=4);assert.ok(r.body.bookingValue>=0);});
